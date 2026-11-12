@@ -3,12 +3,14 @@
 from sqlalchemy.orm import Session
 
 from crm.models import Client, Collaborateur, Contrat, Evenement
+from crm.passwords import hacher_mot_de_passe, valider_mot_de_passe
 from crm.permissions import Action, verifier
 from crm.repositories import (
     ClientRepository,
     ContratRepository,
     EvenementRepository,
     CollaborateurRepository,
+    RoleRepository,
 )
 from crm import validators
 from crm.exceptions import DonneesInvalides, ObjetIntrouvable
@@ -334,3 +336,81 @@ def modifier_evenement(
         setattr(evenement, champ, valeur)
     session.commit()
     return evenement
+
+
+def _role(session: Session, nom: str):
+    """Retourne le rôle demandé ou lève DonneesInvalides"""
+    role = RoleRepository(session).trouver_par_nom((nom or "").strip().lower())
+    if role is None:
+        raise DonneesInvalides(
+            f"Département inconnu : « {nom} » (commercial, support ou gestion)."
+        )
+    return role
+
+
+def _empreinte(mot_de_passe: str) -> str:
+    """Valide le mot de passe (Argon2)"""
+    try:
+        valider_mot_de_passe(mot_de_passe)
+    except ValueError as erreur:
+        raise DonneesInvalides(str(erreur)) from None
+    return hacher_mot_de_passe(mot_de_passe)
+
+
+def _verifier_unicite(
+    repository: CollaborateurRepository,
+    collaborateur: Collaborateur | None = None,
+    numero: str | None = None,
+    email: str | None = None,
+) -> None:
+    """Refuse un numéro d'employé ou un email déjà pris par un autre collaborateur"""
+    if numero is not None:
+        existant = repository.trouver_par_numero(numero)
+        if existant is not None and existant is not collaborateur:
+            raise DonneesInvalides(f"Le numéro d'employé « {numero} » est déjà pris")
+    if email is not None:
+        existant = repository.trouver_par_email(email)
+        if existant is not None and existant is not collaborateur:
+            raise DonneesInvalides(f"L'email « {email} » est déjà pris")
+
+
+def lister_collaborateurs(
+    session: Session, collaborateur: Collaborateur
+) -> list[Collaborateur]:
+    """Tous les collaborateurs (gestion)"""
+    verifier(collaborateur, Action.LISTER_COLLABORATEURS)
+    return CollaborateurRepository(session).lister()
+
+
+def creer_collaborateur(
+    session: Session,
+    collaborateur: Collaborateur,
+    numero_employe: str,
+    nom: str,
+    email: str,
+    mot_de_passe: str,
+    departement: str,
+) -> Collaborateur:
+    """Crée un collaborateur (gestion)"""
+    verifier(collaborateur, Action.CREER_COLLABORATEUR)
+    repository = CollaborateurRepository(session)
+
+    numero_employe = validators.texte_obligatoire(
+        numero_employe, "numéro d'employé", 20
+    )
+    nom = validators.texte_obligatoire(nom, "nom", 100)
+    email = validators.email(email)
+    role = _role(session, departement)
+    empreinte = _empreinte(mot_de_passe)
+    _verifier_unicite(repository, numero=numero_employe, email=email)
+
+    nouveau = Collaborateur(
+        numero_employe=numero_employe,
+        nom=nom,
+        email=email,
+        mot_de_passe_hache=empreinte,
+        role=role,
+    )
+    repository.ajouter(nouveau)
+    session.commit()
+    return nouveau

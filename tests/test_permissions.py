@@ -38,6 +38,9 @@ def employe(role: str, id: int = 1) -> Collaborateur:
         ("gestion", Action.ATTRIBUER_SUPPORT, True),
         ("commercial", Action.ATTRIBUER_SUPPORT, False),
         ("support", Action.ATTRIBUER_SUPPORT, False),
+        ("gestion", Action.LISTER_COLLABORATEURS, True),
+        ("commercial", Action.LISTER_COLLABORATEURS, False),
+        ("support", Action.LISTER_COLLABORATEURS, False),
     ],
 )
 def test_droits_qui_dependent_seulement_du_role(role, action, attendu):

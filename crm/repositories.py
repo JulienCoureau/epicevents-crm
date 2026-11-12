@@ -3,7 +3,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from crm.models import Client, Contrat, Evenement, Collaborateur
+from crm.models import Client, Contrat, Evenement, Collaborateur, Role
 
 
 class Repository:
@@ -77,3 +77,31 @@ class CollaborateurRepository(Repository):
     """Requêtes sur les collaborateurs."""
 
     modele = Collaborateur
+
+    def lister(self) -> list[Collaborateur]:
+        """Ordre des collaborateur par ID"""
+        return list(
+            self.session.scalars(select(Collaborateur).order_by(Collaborateur.id))
+        )
+
+    def trouver_par_email(self, email: str) -> Collaborateur | None:
+        """Email du collaborateur ou None"""
+        return self.session.scalars(
+            select(Collaborateur).where(Collaborateur.email == email)
+        ).one_or_none()
+
+    def trouver_par_numero(self, numero: str) -> Collaborateur | None:
+        """numero d'employé du collaborateur ou none"""
+        return self.session.scalars(
+            select(Collaborateur).where(Collaborateur.numero_employe == numero)
+        ).one_or_none()
+
+
+class RoleRepository(Repository):
+    """Requete sur les rôles"""
+
+    modele = Role
+
+    def trouver_par_nom(self, nom: str) -> Role | None:
+        """Role qui porte ce nom ou None"""
+        return self.session.scalars(select(Role).where(Role.nom == nom)).one_or_none()
