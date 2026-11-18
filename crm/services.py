@@ -414,3 +414,61 @@ def creer_collaborateur(
     repository.ajouter(nouveau)
     session.commit()
     return nouveau
+
+
+def _verifier_sans_dossier(cible: Collaborateur, action: str) -> None:
+    """refuse l'action si un collaborateur suit encore des clients ou des evenements"""
+    if cible.role.nom == "commercial" and cible.clients:
+        raise DonneesInvalides(
+            f"Impossible de {action} {cible.nom} : il suit encore "
+            f"{len(cible.clients)} client(s). Réattribuez les d'abord"
+        )
+    if cible.role.nom == "support" and cible.evenements:
+        raise DonneesInvalides(
+            f"Impossible de {action} {cible.nom} : il suit encore "
+            f"{len(cible.evenements)} événement(s). Réattribuez les d'abord"
+        )
+
+
+def modifier_collaborateur(
+    session: Session,
+    collaborateur: Collaborateur,
+    collaborateur_id: int,
+    numero_employe: str | None = None,
+    nom: str | None = None,
+    email: str | None = None,
+    mot_de_passe: str | None = None,
+    departement: str | None = None,
+) -> Collaborateur:
+    """Modifie les champs d'un collaborateur (gestion)"""
+    verifier(collaborateur, Action.MODIFIER_COLLABORATEUR)
+    repository = CollaborateurRepository(session)
+    cible = _obtenir(repository, collaborateur_id, "collaborateur")
+
+    changements = {}
+    if numero_employe is not None:
+        changements["numero_employe"] = validators.texte_obligatoire(
+            numero_employe, "numéro d'employé", 20
+        )
+    if nom is not None:
+        changements["nom"] = validators.texte_obligatoire(nom, "nom", 100)
+    if email is not None:
+        changements["email"] = validators.email(email)
+    _verifier_unicite(
+        repository,
+        cible,
+        numero=changements.get("numero_employe"),
+        email=changements.get("email"),
+    )
+    if departement is not None:
+        role = _role(session, departement)
+        if role is not cible.role:
+            _verifier_sans_dossier(cible, "changer le departement de")
+        changements["role"] = role
+    if mot_de_passe is not None:
+        changements["mot_de_passe_hache"] = _empreinte(mot_de_passe)
+
+    for champ, valeur in changements.items():
+        setattr(cible, champ, valeur)
+    session.commit()
+    return cible

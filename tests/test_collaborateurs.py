@@ -4,8 +4,8 @@ import pytest
 from sqlalchemy import select
 
 from crm import services
-from crm.exceptions import DonneesInvalides
-from crm.models import Collaborateur, Role
+from crm.exceptions import DonneesInvalides, ObjetIntrouvable
+from crm.models import Collaborateur, Role, Client
 from crm.passwords import verifier_mot_de_passe
 from crm.permissions import PermissionRefusee
 
@@ -106,3 +106,78 @@ def test_un_numero_deja_pris_est_refuse(session, equipe):
 def test_un_numero_trop_long_est_refuse(session, equipe):
     with pytest.raises(DonneesInvalides, match="dépasse"):
         creer(session, equipe, numero_employe="X" * 21)
+
+
+# Modification
+
+
+def test_la_gestion_modifie_le_nom_et_l_email(session, equipe):
+    bill = equipe["bill"]
+    services.modifier_collaborateur(
+        session, equipe["gestion"], bill.id, nom="Bill Boquet", email=" Bill@Epic.fr "
+    )
+    assert bill.nom == "Bill Boquet"
+    assert bill.email == "bill@epic.fr"
+
+
+def test_la_gestion_change_le_departement(session, equipe):
+    bill = equipe["bill"]
+    services.modifier_collaborateur(
+        session, equipe["gestion"], bill.id, departement="support"
+    )
+    assert bill.role.nom == "support"
+
+
+def test_la_gestion_attribue_un_nouveau_mot_de_passe(session, equipe):
+    bill = equipe["bill"]
+    services.modifier_collaborateur(
+        session, equipe["gestion"], bill.id, mot_de_passe=MOT_DE_PASSE
+    )
+    assert verifier_mot_de_passe(bill.mot_de_passe_hache, MOT_DE_PASSE)
+
+
+def test_un_commercial_ne_modifie_pas_de_collaborateur(session, equipe):
+    with pytest.raises(PermissionRefusee):
+        services.modifier_collaborateur(
+            session, equipe["bill"], equipe["gestion"].id, nom="Pirate"
+        )
+
+
+def test_un_email_deja_pris_est_refuse_a_la_modification(session, equipe):
+    with pytest.raises(DonneesInvalides, match="email"):
+        services.modifier_collaborateur(
+            session, equipe["gestion"], equipe["bill"].id, email="gestion@test.fr"
+        )
+
+
+def test_garder_son_propre_email_n_est_pas_un_doublon(session, equipe):
+    bill = equipe["bill"]
+    services.modifier_collaborateur(
+        session, equipe["gestion"], bill.id, email="bill@test.fr"
+    )
+    assert bill.email == "bill@test.fr"
+
+
+def test_un_commercial_qui_a_des_clients_ne_change_pas_de_departement(session, equipe):
+    bill = equipe["bill"]
+    session.add(Client(nom_complet="Kevin", email="kevin@test.fr", commercial=bill))
+    session.commit()
+    with pytest.raises(DonneesInvalides, match="Réattribuez"):
+        services.modifier_collaborateur(
+            session, equipe["gestion"], bill.id, departement="support"
+        )
+    assert bill.role.nom == "commercial"
+
+
+def test_une_modification_invalide_ne_change_rien(session, equipe):
+    bill = equipe["bill"]
+    with pytest.raises(DonneesInvalides):
+        services.modifier_collaborateur(
+            session, equipe["gestion"], bill.id, nom="Nouveau", email="pas-un-email"
+        )
+    assert bill.nom == "bill"
+
+
+def test_un_collaborateur_inexistant_est_signale(session, equipe):
+    with pytest.raises(ObjetIntrouvable):
+        services.modifier_collaborateur(session, equipe["gestion"], 999, nom="X")
