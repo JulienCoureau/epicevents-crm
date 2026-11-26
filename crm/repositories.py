@@ -22,6 +22,10 @@ class Repository:
         """Ajoute un nouvel objet à la session."""
         self.session.add(objet)
 
+    def supprimer(self, objet) -> None:
+        """Retire un objet"""
+        self.session.delete(objet)
+
 
 class ClientRepository(Repository):
     """Requêtes sur les clients."""

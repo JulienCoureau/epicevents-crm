@@ -181,3 +181,40 @@ def test_une_modification_invalide_ne_change_rien(session, equipe):
 def test_un_collaborateur_inexistant_est_signale(session, equipe):
     with pytest.raises(ObjetIntrouvable):
         services.modifier_collaborateur(session, equipe["gestion"], 999, nom="X")
+
+
+# Suppression
+
+
+def test_la_gestion_supprime_un_collaborateur(session, equipe):
+    bill_id = equipe["bill"].id
+    nom = services.supprimer_collaborateur(session, equipe["gestion"], bill_id)
+    assert nom == "bill"
+    assert session.get(Collaborateur, bill_id) is None
+
+
+def test_un_commercial_ne_supprime_pas_de_collaborateur(session, equipe):
+    gestion_id = equipe["gestion"].id
+    with pytest.raises(PermissionRefusee):
+        services.supprimer_collaborateur(session, equipe["bill"], gestion_id)
+    assert session.get(Collaborateur, gestion_id) is not None
+
+
+def test_un_commercial_qui_a_des_clients_n_est_pas_supprimer(session, equipe):
+    bill = equipe["bill"]
+    session.add(Client(nom_complet="Kevin", email="kevin@test.fr", commercial=bill))
+    session.commit()
+    with pytest.raises(DonneesInvalides, match="Réattribuez"):
+        services.supprimer_collaborateur(session, equipe["gestion"], bill.id)
+    assert session.get(Collaborateur, bill.id) is not None
+
+
+def test_la_gestion_ne_supprime_pas_son_propre_compte(session, equipe):
+    gestion = equipe["gestion"]
+    with pytest.raises(DonneesInvalides, match="propre compte"):
+        services.supprimer_collaborateur(session, gestion, gestion.id)
+
+
+def test_supprimer_un_collaborateur_inexistant_est_signale(session, equipe):
+    with pytest.raises(ObjetIntrouvable):
+        services.supprimer_collaborateur(session, equipe["gestion"], 999)

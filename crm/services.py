@@ -472,3 +472,19 @@ def modifier_collaborateur(
         setattr(cible, champ, valeur)
     session.commit()
     return cible
+
+
+def supprimer_collaborateur(
+    session: Session, collaborateur: Collaborateur, collaborateur_id: int
+) -> str:
+    """Supprime un collaborateur sans dossier en cour, renvoi son nom"""
+    verifier(collaborateur, Action.SUPPRIMER_COLLABORATEUR)
+    repository = CollaborateurRepository(session)
+    cible = _obtenir(repository, collaborateur_id, "collaborateur")
+    if cible.id == collaborateur.id:
+        raise DonneesInvalides("Vous ne pouvez pas supprimer votre propre compte")
+    _verifier_sans_dossier(cible, "supprimer")
+    nom = cible.nom
+    repository.supprimer(cible)
+    session.commit()
+    return nom
