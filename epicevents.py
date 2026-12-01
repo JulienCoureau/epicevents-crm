@@ -4,7 +4,7 @@ from contextlib import contextmanager
 
 import click
 
-from crm import services, views
+from crm import services, views, validators
 from crm.auth import (
     AuthentificationError,
     authentifier,
@@ -16,6 +16,18 @@ from crm.auth import (
 from crm.database import SessionLocal
 from crm.exceptions import ErreurMetier
 from crm.permissions import Action, verifier, verifier_role
+
+DEPARTEMENTS = click.Choice(["commercial", "support", "gestion"], case_sensitive=False)
+
+
+def _saisir(texte: str, verification, **options):
+    """Redemande la saisie tant que la verification la refuse"""
+    while True:
+        valeur = click.prompt(texte, **options)
+        try:
+            return verification(valeur)
+        except ErreurMetier as erreur:
+            click.secho(f"Erreur : {erreur}", fg="red")
 
 
 @contextmanager
@@ -30,7 +42,7 @@ def session_authentifiee():
 
 @click.group()
 def cli() -> None:
-    """Clients, contrats et événements."""
+    """Clients, contrats, événements et collaborateurs"""
 
 
 @cli.command()
@@ -247,6 +259,109 @@ def evenements_update(
             contrat_id=contrat_id,
         )
         click.echo(f"Événement n° {evenement.id} mis à jour.")
+
+
+@cli.group()
+def collaborateurs() -> None:
+    """Gerer les collaborateurs"""
+
+
+@collaborateurs.command("list")
+def collaborateurs_list() -> None:
+    """Créer un collaborateur"""
+    with session_authentifiee() as (session, collaborateur):
+        views.afficher_collaborateurs(
+            services.lister_collaborateurs(session, collaborateur)
+        )
+
+
+@collaborateurs.command("create")
+def collaborateurs_create() -> None:
+    """Créer un collaborateur"""
+    with session_authentifiee() as (session, collaborateur):
+        verifier(collaborateur, Action.CREER_COLLABORATEUR)
+        numero = _saisir(
+            "Numéro d'employé",
+            lambda valeur: services.numero_employe_disponible(
+                session, collaborateur, valeur
+            ),
+        )
+        nom = _saisir(
+            "Nom", lambda valeur: validators.texte_obligatoire(valeur, "nom", 100)
+        )
+        email = _saisir(
+            "Email",
+            lambda valeur: services.email_collaborateur_disponible(
+                session, collaborateur, valeur
+            ),
+        )
+        mot_de_passe = _saisir(
+            "Mot de passe (12 caractères minimum)",
+            services.mot_de_passe_valide,
+            hide_input=True,
+            confirmation_prompt=True,
+        )
+        departement = click.prompt("Département", type=DEPARTEMENTS)
+        nouveau = services.creer_collaborateur(
+            session,
+            collaborateur,
+            numero_employe=numero,
+            nom=nom,
+            email=email,
+            mot_de_passe=mot_de_passe,
+            departement=departement,
+        )
+        click.echo(f"Collaborateur créé : {nouveau.nom} ({nouveau.id})")
+
+
+@collaborateurs.command("update")
+@click.argument("collaborateur_id", type=int)
+@click.option("--numero", help="Nouveau numéro d'employé")
+@click.option("--nom", help="Nouveau nom")
+@click.option("--email", help="Nouvel email")
+@click.option("--departement", type=DEPARTEMENTS, help="Nouveau département")
+@click.option(
+    "--mot-de-passe",
+    "nouveau_mot_de_passe",
+    is_flag=True,
+    help="Attribuer un nouveau mot de passe",
+)
+def collaborateurs_update(
+    collaborateur_id, numero, nom, email, departement, nouveau_mot_de_passe
+) -> None:
+    """Modifier un collaborateur"""
+    with session_authentifiee() as (session, collaborateur):
+        verifier(collaborateur, Action.MODIFIER_COLLABORATEUR)
+        mot_de_passe = None
+        if nouveau_mot_de_passe:
+            mot_de_passe = click.prompt(
+                "Nouveau mot de passe", hide_input=True, confirmation_prompt=True
+            )
+            cible = services.modifier_collaborateur(
+                session,
+                collaborateur,
+                collaborateur_id,
+                numero_employe=numero,
+                nom=nom,
+                email=email,
+                mot_de_passe=mot_de_passe,
+                departement=departement,
+            )
+            click.echo(f"Collaborateur n° {cible.id} mis à jour")
+
+
+@collaborateurs.command("delete")
+@click.argument("collaborateur_id", type=int)
+def collaborateurs_delete(collaborateur_id: int) -> None:
+    """Supprimer un collaborateur qui ne suit plus aucun dossier"""
+    with session_authentifiee() as (session, collaborateur):
+        verifier(collaborateur, Action.SUPPRIMER_COLLABORATEUR)
+        click.confirm(
+            f"Supprimer définitivement le collaborateur n° {collaborateur_id} ?",
+            abort=True,
+        )
+        nom = services.supprimer_collaborateur(session, collaborateur, collaborateur_id)
+        click.echo(f"Collaborateur supprimé : {nom}")
 
 
 if __name__ == "__main__":

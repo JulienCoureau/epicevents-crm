@@ -348,13 +348,18 @@ def _role(session: Session, nom: str):
     return role
 
 
-def _empreinte(mot_de_passe: str) -> str:
-    """Valide le mot de passe (Argon2)"""
+def mot_de_passe_valide(mot_de_passe: str) -> str:
+    """Renvoi le mdp s'il respect la règle"""
     try:
         valider_mot_de_passe(mot_de_passe)
     except ValueError as erreur:
         raise DonneesInvalides(str(erreur)) from None
-    return hacher_mot_de_passe(mot_de_passe)
+    return mot_de_passe
+
+
+def _empreinte(mot_de_passe: str) -> str:
+    """Valide puis hache le mot de passe (Argon2)"""
+    return hacher_mot_de_passe(mot_de_passe_valide(mot_de_passe))
 
 
 def _verifier_unicite(
@@ -372,6 +377,26 @@ def _verifier_unicite(
         existant = repository.trouver_par_email(email)
         if existant is not None and existant is not collaborateur:
             raise DonneesInvalides(f"L'email « {email} » est déjà pris")
+
+
+def numero_employe_disponible(
+    session: Session, collaborateur: Collaborateur, numero_employe: str
+) -> str:
+    """Valide un numero d'employer et verifie qu'il est libre)"""
+    verifier(collaborateur, Action.CREER_COLLABORATEUR)
+    numero = validators.texte_obligatoire(numero_employe, "numéro d'émployé", 20)
+    _verifier_unicite(CollaborateurRepository(session), numero=numero)
+    return numero
+
+
+def email_collaborateur_disponible(
+    session: Session, collaborateur: Collaborateur, email: str
+) -> str:
+    """valide un email et verifie qu'aucun collaborateur ne l'utilise"""
+    verifier(collaborateur, Action.CREER_COLLABORATEUR)
+    adresse = validators.email(email)
+    _verifier_unicite(CollaborateurRepository(session), email=adresse)
+    return adresse
 
 
 def lister_collaborateurs(

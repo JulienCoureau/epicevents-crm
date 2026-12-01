@@ -8,7 +8,7 @@ from rich.table import Table
 from rich.markup import escape
 
 
-from crm.models import Client, Contrat, Evenement
+from crm.models import Client, Collaborateur, Contrat, Evenement
 from crm.validators import FUSEAU
 
 console = Console()
@@ -119,7 +119,7 @@ def afficher_evenements(evenements: list[Evenement]) -> None:
             _texte(evenement.nom),
             str(evenement.contrat_id),
             _texte(client.nom_complet),
-            f"{client.email}\n{client.telephone or ''}",
+            f"{_texte(client.email)}\n{_texte(client.telephone)}",
             _date(evenement.date_debut, FORMAT_DATE_HEURE),
             _date(evenement.date_fin, FORMAT_DATE_HEURE),
             support,
@@ -127,3 +127,19 @@ def afficher_evenements(evenements: list[Evenement]) -> None:
             str(evenement.participants),
         )
     _afficher(table, len(evenements), "Aucun événement.")
+
+
+def afficher_collaborateurs(collaborateurs: list[Collaborateur]) -> None:
+    """Tableau collaborateurs"""
+    table = Table(title="Collaborateurs")
+    for colonne in ("ID", "N° employé", "Nom", "Email", "Département"):
+        table.add_column(colonne, overflow="fold")
+    for employe in collaborateurs:
+        table.add_row(
+            str(employe.id),
+            _texte(employe.numero_employe),
+            _texte(employe.nom),
+            _texte(employe.email),
+            employe.role.nom,
+        )
+    _afficher(table, len(collaborateurs), "Aucun collaborateur")

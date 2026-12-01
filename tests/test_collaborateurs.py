@@ -218,3 +218,33 @@ def test_la_gestion_ne_supprime_pas_son_propre_compte(session, equipe):
 def test_supprimer_un_collaborateur_inexistant_est_signale(session, equipe):
     with pytest.raises(ObjetIntrouvable):
         services.supprimer_collaborateur(session, equipe["gestion"], 999)
+
+
+# Verifications create compte
+
+
+def test_un_numero_libre_est_accepte_et_nettoye(session, equipe):
+    numero = services.numero_employe_disponible(session, equipe["gestion"], " EE300 ")
+    assert numero == "EE300"
+
+
+def test_un_numero_deja_pris_est_refuse_des_la_saisie(session, equipe):
+    with pytest.raises(DonneesInvalides, match="déjà pris"):
+        services.numero_employe_disponible(session, equipe["gestion"], "BILL")
+
+
+def test_un_email_deja_pris_est_refuse_des_la_saisie(session, equipe):
+    with pytest.raises(DonneesInvalides, match="déjà pris"):
+        services.email_collaborateur_disponible(
+            session, equipe["gestion"], " Bill@Test.fr "
+        )
+
+
+def test_un_commercial_ne_peut_pas_tester_les_identifiants(session, equipe):
+    with pytest.raises(PermissionRefusee):
+        services.numero_employe_disponible(session, equipe["bill"], "EE999")
+
+
+def test_mot_de_passe_valide_refuse_un_mot_de_passe_trop_court():
+    with pytest.raises(DonneesInvalides, match="12"):
+        services.mot_de_passe_valide("court")
