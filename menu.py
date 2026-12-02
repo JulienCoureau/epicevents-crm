@@ -19,6 +19,9 @@ from epicevents import (
     login,
     logout,
     session_authentifiee,
+    contrats_create,
+    contrats_list,
+    contrats_update,
 )
 
 
@@ -82,6 +85,7 @@ def menu_principal() -> None:
             message=f"Epic Events — {nom} ({role})",
             choices=[
                 Choice("clients", "Clients"),
+                Choice("contrats", "Contrats"),
                 Separator(),
                 Choice("logout", "Se déconnecter"),
                 Choice("quitter", "Quitter"),
@@ -89,11 +93,22 @@ def menu_principal() -> None:
         ).execute()
         if choix == "clients":
             menu_clients(droits)
+        elif choix == "contrats":
+            menu_contrats(droits)
         elif choix == "logout":
             logout.callback()
         elif choix == "quitter":
             click.echo("Au revoir !")
             break
+
+
+def _choisir(question: str, choix: list) -> int | None:
+    """Sélection aux flèches"""
+    if not choix:
+        click.echo("Aucun élément disponible pour cette action")
+        return None
+    choix += [Separator(), Choice(None, "Retour")]
+    return inquirer.select(message=question, choices=choix).execute()
 
 
 # Clients
@@ -107,11 +122,7 @@ def _choisir_client(action: Action) -> int | None:
             for client in services.lister_clients(session, collaborateur)
             if a_le_droit(collaborateur, action, client)
         ]
-    if not choix:
-        click.echo("Aucun client disponible pour cette action.")
-        return None
-    choix += [Separator(), Choice(None, "Retour")]
-    return inquirer.select(message="Quel client ?", choices=choix).execute()
+    return _choisir("Quel client ?", choix)
 
 
 def _modifier_client() -> None:
@@ -145,6 +156,90 @@ def menu_clients(droits: set) -> None:
             _executer(clients_create.callback)
         elif choix == "update":
             _executer(_modifier_client)
+        elif choix == "retour":
+            break
+
+
+# Contrats
+
+
+def _choisir_contrat(action: Action) -> int | None:
+    """Liste les contrats sur lesquels l'action est permise."""
+    with session_authentifiee() as (session, collaborateur):
+        choix = [
+            Choice(
+                contrat.id,
+                f"n° {contrat.id} - {contrat.client.nom_complet} - "
+                f"{contrat.montant_total:.2f} € "
+                f"({'signé' if contrat.signe else 'non signé'})",
+            )
+            for contrat in services.lister_contrats(
+                session, collaborateur, False, False
+            )
+            if a_le_droit(collaborateur, action, contrat)
+        ]
+    return _choisir("Quel contrat ?", choix)
+
+
+def _modifier_contrat(droits: set) -> None:
+    """Choisir le contrat, puis les champs à changer selon le rôle."""
+    contrat_id = _choisir_contrat(Action.MODIFIER_CONTRAT)
+    if contrat_id is None:
+        return
+    montant_total = _facultatif("Nouveau montant total")
+    montant_restant = _facultatif("Nouveau reste à payer")
+    client_id = None
+    if (
+        Action.CREER_CONTRAT in droits
+        and inquirer.confirm(
+            message="Rattacher le contrat à un autre client ?", default=False
+        ).execute()
+    ):
+        client_id = _choisir_client(Action.LIRE)
+    signe = None
+    if Action.SIGNER_CONTRAT in droits:
+        signe = inquirer.select(
+            message="Signature :",
+            choices=[
+                Choice(None, "Inchangée"),
+                Choice(True, "Signer le contrat"),
+                Choice(False, "Annuler la signature"),
+            ],
+        ).execute()
+    contrats_update.callback(
+        contrat_id=contrat_id,
+        montant_total=montant_total,
+        montant_restant=montant_restant,
+        client_id=client_id,
+        signe=signe,
+    )
+
+
+def menu_contrats(droits: set) -> None:
+    """Sous-menu Contrats : listes filtrées et actions permises."""
+    while True:
+        choix_possibles = [
+            Choice("tous", "Afficher tous les contrats"),
+            Choice("non_signes", "Contrats non signés"),
+            Choice("non_payes", "Contrats pas encore payés"),
+        ]
+        if Action.CREER_CONTRAT in droits:
+            choix_possibles.append(Choice("create", "Créer un contrat"))
+        if Action.MODIFIER_CONTRAT in droits:
+            choix_possibles.append(Choice("update", "Modifier un contrat"))
+        choix_possibles += [Separator(), Choice("retour", "Retour")]
+
+        choix = inquirer.select(message="Contrats", choices=choix_possibles).execute()
+        if choix == "tous":
+            _executer(contrats_list.callback, non_signes=False, non_payes=False)
+        elif choix == "non_signes":
+            _executer(contrats_list.callback, non_signes=True, non_payes=False)
+        elif choix == "non_payes":
+            _executer(contrats_list.callback, non_signes=False, non_payes=True)
+        elif choix == "create":
+            _executer(contrats_create.callback)
+        elif choix == "update":
+            _executer(_modifier_contrat, droits)
         elif choix == "retour":
             break
 
