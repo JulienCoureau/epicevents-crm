@@ -22,6 +22,9 @@ from epicevents import (
     contrats_create,
     contrats_list,
     contrats_update,
+    evenements_create,
+    evenements_list,
+    evenements_update,
 )
 
 
@@ -86,6 +89,7 @@ def menu_principal() -> None:
             choices=[
                 Choice("clients", "Clients"),
                 Choice("contrats", "Contrats"),
+                Choice("evenements", "Événements"),
                 Separator(),
                 Choice("logout", "Se déconnecter"),
                 Choice("quitter", "Quitter"),
@@ -95,6 +99,8 @@ def menu_principal() -> None:
             menu_clients(droits)
         elif choix == "contrats":
             menu_contrats(droits)
+        elif choix == "evenements":
+            menu_evenements(droits, role)
         elif choix == "logout":
             logout.callback()
         elif choix == "quitter":
@@ -102,10 +108,10 @@ def menu_principal() -> None:
             break
 
 
-def _choisir(question: str, choix: list) -> int | None:
+def _choisir(question: str, choix: list, si_vide: str) -> int | None:
     """Sélection aux flèches"""
     if not choix:
-        click.echo("Aucun élément disponible pour cette action")
+        click.echo(si_vide)
         return None
     choix += [Separator(), Choice(None, "Retour")]
     return inquirer.select(message=question, choices=choix).execute()
@@ -122,7 +128,7 @@ def _choisir_client(action: Action) -> int | None:
             for client in services.lister_clients(session, collaborateur)
             if a_le_droit(collaborateur, action, client)
         ]
-    return _choisir("Quel client ?", choix)
+    return _choisir("Quel client ?", choix, "Aucun client disponible pour cette action")
 
 
 def _modifier_client() -> None:
@@ -163,22 +169,28 @@ def menu_clients(droits: set) -> None:
 # Contrats
 
 
+def _libelle_contrat(contrat) -> str:
+    """contrat dans la liste choix"""
+    etat = "signé" if contrat.signe else "non signé"
+    return (
+        f"n{contrat.id} - {contrat.client.nom_complet} - "
+        f"{contrat.montant_total:.2f} € ({etat})"
+    )
+
+
 def _choisir_contrat(action: Action) -> int | None:
     """Liste les contrats sur lesquels l'action est permise."""
     with session_authentifiee() as (session, collaborateur):
         choix = [
-            Choice(
-                contrat.id,
-                f"n° {contrat.id} - {contrat.client.nom_complet} - "
-                f"{contrat.montant_total:.2f} € "
-                f"({'signé' if contrat.signe else 'non signé'})",
-            )
+            Choice(contrat.id, _libelle_contrat(contrat))
             for contrat in services.lister_contrats(
                 session, collaborateur, False, False
             )
             if a_le_droit(collaborateur, action, contrat)
         ]
-    return _choisir("Quel contrat ?", choix)
+    return _choisir(
+        "Quel contrat ?", choix, "Aucun contart disponible pour cette action"
+    )
 
 
 def _modifier_contrat(droits: set) -> None:
@@ -240,6 +252,148 @@ def menu_contrats(droits: set) -> None:
             _executer(contrats_create.callback)
         elif choix == "update":
             _executer(_modifier_contrat, droits)
+        elif choix == "retour":
+            break
+
+
+# Événements
+
+
+def _choisir_evenement(action: Action) -> int | None:
+    """Liste les événements"""
+    with session_authentifiee() as (session, collaborateur):
+        choix = []
+        for evenement in services.lister_evenements(session, collaborateur):
+            if not a_le_droit(collaborateur, action, evenement):
+                continue
+            support = evenement.support.nom if evenement.support else "à attribuer"
+            choix.append(
+                Choice(
+                    evenement.id,
+                    f"n° {evenement.id} - {evenement.nom} "
+                    f"({evenement.contrat.client.nom_complet}) - support : {support}",
+                )
+            )
+    return _choisir(
+        "Quel événement ?", choix, "Aucun événement disponible pour cette action"
+    )
+
+
+def _choisir_contrat_pour_evenement() -> int | None:
+    """Contrats sur lesquels un nouvel événement est possible"""
+    with session_authentifiee() as (session, collaborateur):
+        choix = []
+        for contrat in services.lister_contrats(session, collaborateur, False, False):
+            try:
+                services.contrat_pour_nouvel_evenement(
+                    session, collaborateur, contrat.id
+                )
+            except ErreurMetier:
+                continue
+            choix.append(Choice(contrat.id, _libelle_contrat(contrat)))
+    return _choisir(
+        "Pour quel contrat ?",
+        choix,
+        "Aucun contrat signé et sans événement parmi vos clients",
+    )
+
+
+def _choisir_support() -> int | None:
+    """Liste des collaborateurs de l'équipe support"""
+    with session_authentifiee() as (session, collaborateur):
+        choix = [
+            Choice(employe.id, f"n° {employe.id} - {employe.nom}")
+            for employe in services.lister_collaborateurs(session, collaborateur)
+            if employe.role.nom == "support"
+        ]
+    return _choisir("Quel support ?", choix, "Aucun collaborateur")
+
+
+def _creer_evenement() -> None:
+    """Choisir le contrat"""
+    contrat_id = _choisir_contrat_pour_evenement()
+    if contrat_id is not None:
+        evenements_create.callback(contrat_id=contrat_id)
+
+
+def _modifier_evenement(droits: set) -> None:
+    """Choisir l'événement"""
+    evenement_id = _choisir_evenement(Action.MODIFIER_EVENEMENT)
+    if evenement_id is None:
+        return
+    contrat_id = None
+    if (
+        Action.CREER_CONTRAT in droits
+        and inquirer.confirm(
+            message="Rattacher l'événement à un autre contrat ?", default=False
+        ).execute()
+    ):
+        contrat_id = _choisir_contrat(Action.LIRE)
+    evenements_update.callback(
+        evenement_id=evenement_id,
+        nom=_facultatif("Nouveau nom"),
+        debut=_facultatif("Nouveau début (JJ/MM/AAAA HH:MM)"),
+        fin=_facultatif("Nouvelle fin (JJ/MM/AAAA HH:MM)"),
+        lieu=_facultatif("Nouveau lieu"),
+        participants=_facultatif("Nouveau nombre de participants"),
+        notes=_facultatif("Nouvelles notes"),
+        support_id=None,
+        contrat_id=contrat_id,
+    )
+
+
+def _attribuer_support() -> None:
+    """Choisir l'événement, puis le support"""
+    evenement_id = _choisir_evenement(Action.ATTRIBUER_SUPPORT)
+    if evenement_id is None:
+        return
+    support_id = _choisir_support()
+    if support_id is None:
+        return
+    evenements_update.callback(
+        evenement_id=evenement_id,
+        nom=None,
+        debut=None,
+        fin=None,
+        lieu=None,
+        participants=None,
+        notes=None,
+        support_id=support_id,
+        contrat_id=None,
+    )
+
+
+def menu_evenements(droits: set, role: str) -> None:
+    """Sous-menu Événements, filtres et actions selon le rôle"""
+    while True:
+        choix_possibles = [Choice("tous", "Afficher tous les événements")]
+        if Action.ATTRIBUER_SUPPORT in droits:
+            choix_possibles.append(Choice("sans_support", "Événements sans support"))
+        if role == "support":
+            choix_possibles.append(Choice("mes_evenements", "Mes événements"))
+        if Action.CREER_EVENEMENT in droits:
+            choix_possibles.append(Choice("create", "Créer un événement"))
+        if Action.MODIFIER_EVENEMENT in droits:
+            choix_possibles.append(Choice("update", "Modifier un événement"))
+        if Action.ATTRIBUER_SUPPORT in droits:
+            choix_possibles.append(Choice("support", "Attribuer un support"))
+        choix_possibles += [Separator(), Choice("retour", "Retour")]
+
+        choix = inquirer.select(message="Événements", choices=choix_possibles).execute()
+        if choix == "tous":
+            _executer(
+                evenements_list.callback, sans_support=False, mes_evenements=False
+            )
+        elif choix == "sans_support":
+            _executer(evenements_list.callback, sans_support=True, mes_evenements=False)
+        elif choix == "mes_evenements":
+            _executer(evenements_list.callback, sans_support=False, mes_evenements=True)
+        elif choix == "create":
+            _executer(_creer_evenement)
+        elif choix == "update":
+            _executer(_modifier_evenement, droits)
+        elif choix == "support":
+            _executer(_attribuer_support)
         elif choix == "retour":
             break
 

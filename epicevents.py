@@ -206,11 +206,13 @@ def evenements_list(sans_support: bool, mes_evenements: bool) -> None:
 
 
 @evenements.command("create")
-def evenements_create() -> None:
-    """Créer l'événement d'un contrat signé de l'un des clients."""
+@click.option("--contrat", "contrat_id", type=int, help="Numéro du contrat signé.")
+def evenements_create(contrat_id: int | None) -> None:
+    """Créer l'événement d'un contrat signé de l'un des clients"""
     with session_authentifiee() as (session, collaborateur):
         verifier_role(collaborateur, Action.CREER_EVENEMENT)
-        contrat_id = click.prompt("Numéro du contrat", type=int)
+        if contrat_id is None:
+            contrat_id = click.prompt("Numéro du contrat", type=int)
         services.contrat_pour_nouvel_evenement(session, collaborateur, contrat_id)
         evenement = services.creer_evenement(
             session,
