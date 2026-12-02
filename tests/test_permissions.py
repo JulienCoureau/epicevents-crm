@@ -9,6 +9,7 @@ from crm.permissions import (
     a_le_droit,
     verifier,
     verifier_role,
+    role_autorise,
 )
 
 
@@ -109,3 +110,11 @@ def test_verifier_role_arrete_un_role_qui_n_a_jamais_ce_droit():
 
 def test_verifier_role_laisse_passer_un_role_qui_peut_avoir_ce_droit():
     verifier_role(employe("commercial"), Action.CREER_EVENEMENT)
+
+
+def test_role_autorise_sans_objet():
+    assert role_autorise(employe("commercial"), Action.MODIFIER_CLIENT)
+
+
+def test_role_autorise_refuse_un_droit_absent_du_role():
+    assert not role_autorise(employe("support"), Action.CREER_CLIENT)

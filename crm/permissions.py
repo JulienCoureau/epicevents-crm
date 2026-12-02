@@ -95,10 +95,12 @@ def verifier(collaborateur: Collaborateur, action: Action, objet=None) -> None:
         raise PermissionRefusee(f"Vous n'avez pas le droit de {action.value}.")
 
 
-def verifier_role(collaborateur: Collaborateur, action: Action) -> None:
-    """Refuse d'emblée un rôle qui n'a jamais ce droit, quel que soit l'objet.
+def role_autorise(collaborateur: Collaborateur, action: Action) -> bool:
+    """True si le role a le droit"""
+    return action in PERMISSIONS.get(collaborateur.role.nom, {})
 
-    Le contrôle complet, qui dépend de l'objet, reste fait par verifier().
-    """
-    if action not in PERMISSIONS.get(collaborateur.role.nom, {}):
-        raise PermissionRefusee(f"Vous n'avez pas le droit de {action.value}.")
+
+def verifier_role(collaborateur: Collaborateur, action: Action) -> None:
+    """Refuse un rôle qui n'a jamais le droit, quel que soit l'objet"""
+    if not role_autorise(collaborateur, action):
+        raise PermissionRefusee(f"Vous n'avez pas le droit de {action.value}")

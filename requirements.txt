@@ -6,14 +6,17 @@ click==8.5.0
 coverage==7.16.2
 flake8==7.4.1
 iniconfig==2.3.0
+inquirerpy==0.3.4
 markdown-it-py==4.2.0
 mccabe==0.7.0
 mdurl==0.1.2
 mypy_extensions==1.1.0
 packaging==26.3
 pathspec==1.1.1
+pfzy==0.3.4
 platformdirs==4.12.2
 pluggy==1.6.0
+prompt_toolkit==3.0.53
 psycopg==3.3.6
 psycopg-binary==3.3.6
 pycodestyle==2.15.0
@@ -28,3 +31,4 @@ pytokens==0.4.1
 rich==15.0.0
 SQLAlchemy==2.1.1
 typing_extensions==4.16.0
+wcwidth==0.9.5
