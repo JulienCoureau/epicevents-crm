@@ -3,12 +3,14 @@
 from sqlalchemy.orm import Session
 
 from crm.models import Client, Collaborateur, Contrat, Evenement
+from crm.passwords import hacher_mot_de_passe, valider_mot_de_passe
 from crm.permissions import Action, verifier
 from crm.repositories import (
     ClientRepository,
     ContratRepository,
     EvenementRepository,
     CollaborateurRepository,
+    RoleRepository,
 )
 from crm import validators
 from crm.exceptions import DonneesInvalides, ObjetIntrouvable
@@ -334,3 +336,180 @@ def modifier_evenement(
         setattr(evenement, champ, valeur)
     session.commit()
     return evenement
+
+
+def _role(session: Session, nom: str):
+    """Retourne le rôle demandé ou lève DonneesInvalides"""
+    role = RoleRepository(session).trouver_par_nom((nom or "").strip().lower())
+    if role is None:
+        raise DonneesInvalides(
+            f"Département inconnu : « {nom} » (commercial, support ou gestion)."
+        )
+    return role
+
+
+def mot_de_passe_valide(mot_de_passe: str) -> str:
+    """Renvoi le mdp s'il respect la règle"""
+    try:
+        valider_mot_de_passe(mot_de_passe)
+    except ValueError as erreur:
+        raise DonneesInvalides(str(erreur)) from None
+    return mot_de_passe
+
+
+def _empreinte(mot_de_passe: str) -> str:
+    """Valide puis hache le mot de passe (Argon2)"""
+    return hacher_mot_de_passe(mot_de_passe_valide(mot_de_passe))
+
+
+def _verifier_unicite(
+    repository: CollaborateurRepository,
+    collaborateur: Collaborateur | None = None,
+    numero: str | None = None,
+    email: str | None = None,
+) -> None:
+    """Refuse un numéro d'employé ou un email déjà pris par un autre collaborateur"""
+    if numero is not None:
+        existant = repository.trouver_par_numero(numero)
+        if existant is not None and existant is not collaborateur:
+            raise DonneesInvalides(f"Le numéro d'employé « {numero} » est déjà pris")
+    if email is not None:
+        existant = repository.trouver_par_email(email)
+        if existant is not None and existant is not collaborateur:
+            raise DonneesInvalides(f"L'email « {email} » est déjà pris")
+
+
+def numero_employe_disponible(
+    session: Session, collaborateur: Collaborateur, numero_employe: str
+) -> str:
+    """Valide un numero d'employer et verifie qu'il est libre)"""
+    verifier(collaborateur, Action.CREER_COLLABORATEUR)
+    numero = validators.texte_obligatoire(numero_employe, "numéro d'émployé", 20)
+    _verifier_unicite(CollaborateurRepository(session), numero=numero)
+    return numero
+
+
+def email_collaborateur_disponible(
+    session: Session, collaborateur: Collaborateur, email: str
+) -> str:
+    """valide un email et verifie qu'aucun collaborateur ne l'utilise"""
+    verifier(collaborateur, Action.CREER_COLLABORATEUR)
+    adresse = validators.email(email)
+    _verifier_unicite(CollaborateurRepository(session), email=adresse)
+    return adresse
+
+
+def lister_collaborateurs(
+    session: Session, collaborateur: Collaborateur
+) -> list[Collaborateur]:
+    """Tous les collaborateurs (gestion)"""
+    verifier(collaborateur, Action.LISTER_COLLABORATEURS)
+    return CollaborateurRepository(session).lister()
+
+
+def creer_collaborateur(
+    session: Session,
+    collaborateur: Collaborateur,
+    numero_employe: str,
+    nom: str,
+    email: str,
+    mot_de_passe: str,
+    departement: str,
+) -> Collaborateur:
+    """Crée un collaborateur (gestion)"""
+    verifier(collaborateur, Action.CREER_COLLABORATEUR)
+    repository = CollaborateurRepository(session)
+
+    numero_employe = validators.texte_obligatoire(
+        numero_employe, "numéro d'employé", 20
+    )
+    nom = validators.texte_obligatoire(nom, "nom", 100)
+    email = validators.email(email)
+    role = _role(session, departement)
+    empreinte = _empreinte(mot_de_passe)
+    _verifier_unicite(repository, numero=numero_employe, email=email)
+
+    nouveau = Collaborateur(
+        numero_employe=numero_employe,
+        nom=nom,
+        email=email,
+        mot_de_passe_hache=empreinte,
+        role=role,
+    )
+    repository.ajouter(nouveau)
+    session.commit()
+    return nouveau
+
+
+def _verifier_sans_dossier(cible: Collaborateur, action: str) -> None:
+    """refuse l'action si un collaborateur suit encore des clients ou des evenements"""
+    if cible.role.nom == "commercial" and cible.clients:
+        raise DonneesInvalides(
+            f"Impossible de {action} {cible.nom} : il suit encore "
+            f"{len(cible.clients)} client(s). Réattribuez les d'abord"
+        )
+    if cible.role.nom == "support" and cible.evenements:
+        raise DonneesInvalides(
+            f"Impossible de {action} {cible.nom} : il suit encore "
+            f"{len(cible.evenements)} événement(s). Réattribuez les d'abord"
+        )
+
+
+def modifier_collaborateur(
+    session: Session,
+    collaborateur: Collaborateur,
+    collaborateur_id: int,
+    numero_employe: str | None = None,
+    nom: str | None = None,
+    email: str | None = None,
+    mot_de_passe: str | None = None,
+    departement: str | None = None,
+) -> Collaborateur:
+    """Modifie les champs d'un collaborateur (gestion)"""
+    verifier(collaborateur, Action.MODIFIER_COLLABORATEUR)
+    repository = CollaborateurRepository(session)
+    cible = _obtenir(repository, collaborateur_id, "collaborateur")
+
+    changements = {}
+    if numero_employe is not None:
+        changements["numero_employe"] = validators.texte_obligatoire(
+            numero_employe, "numéro d'employé", 20
+        )
+    if nom is not None:
+        changements["nom"] = validators.texte_obligatoire(nom, "nom", 100)
+    if email is not None:
+        changements["email"] = validators.email(email)
+    _verifier_unicite(
+        repository,
+        cible,
+        numero=changements.get("numero_employe"),
+        email=changements.get("email"),
+    )
+    if departement is not None:
+        role = _role(session, departement)
+        if role is not cible.role:
+            _verifier_sans_dossier(cible, "changer le departement de")
+        changements["role"] = role
+    if mot_de_passe is not None:
+        changements["mot_de_passe_hache"] = _empreinte(mot_de_passe)
+
+    for champ, valeur in changements.items():
+        setattr(cible, champ, valeur)
+    session.commit()
+    return cible
+
+
+def supprimer_collaborateur(
+    session: Session, collaborateur: Collaborateur, collaborateur_id: int
+) -> str:
+    """Supprime un collaborateur sans dossier en cour, renvoi son nom"""
+    verifier(collaborateur, Action.SUPPRIMER_COLLABORATEUR)
+    repository = CollaborateurRepository(session)
+    cible = _obtenir(repository, collaborateur_id, "collaborateur")
+    if cible.id == collaborateur.id:
+        raise DonneesInvalides("Vous ne pouvez pas supprimer votre propre compte")
+    _verifier_sans_dossier(cible, "supprimer")
+    nom = cible.nom
+    repository.supprimer(cible)
+    session.commit()
+    return nom

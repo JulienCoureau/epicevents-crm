@@ -10,6 +10,7 @@ class Action(Enum):
     """Actions soumises à autorisation."""
 
     LIRE = "lire"
+    LISTER_COLLABORATEURS = "consulter la liste des collaborateurs"
     CREER_COLLABORATEUR = "créer un collaborateur"
     MODIFIER_COLLABORATEUR = "modifier un collaborateur"
     SUPPRIMER_COLLABORATEUR = "supprimer un collaborateur"
@@ -55,6 +56,7 @@ def _est_son_evenement(collaborateur: Collaborateur, evenement: Evenement) -> bo
 PERMISSIONS = {
     "gestion": {
         Action.LIRE: _toujours,
+        Action.LISTER_COLLABORATEURS: _toujours,
         Action.CREER_COLLABORATEUR: _toujours,
         Action.MODIFIER_COLLABORATEUR: _toujours,
         Action.SUPPRIMER_COLLABORATEUR: _toujours,

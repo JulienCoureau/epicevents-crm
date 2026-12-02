@@ -188,3 +188,15 @@ def test_les_heures_sont_affichees_a_l_heure_de_paris(ecran, donnees):
     donnees.mariage.date_debut = datetime(2026, 6, 4, 11, 0, tzinfo=timezone.utc)
     views.afficher_evenements([donnees.mariage])
     assert "04/06/2026 13:00" in ecran.export_text()
+
+
+def test_la_vue_affiche_les_collaborateurs_et_leur_departement(ecran, donnees):
+    views.afficher_collaborateurs([donnees.bill, donnees.kate])
+    texte = ecran.export_text()
+    assert "Bill" in texte and "commercial" in texte
+    assert "Kate" in texte and "support" in texte
+
+
+def test_la_vue_n_affiche_jamais_le_mot_de_passe(ecran, donnees):
+    views.afficher_collaborateurs([donnees.bill])
+    assert "empreinte-factice" not in ecran.export_text()
