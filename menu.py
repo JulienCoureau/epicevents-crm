@@ -26,6 +26,11 @@ from epicevents import (
     evenements_list,
     evenements_update,
     evenements_show,
+    DEPARTEMENTS,
+    collaborateurs_create,
+    collaborateurs_delete,
+    collaborateurs_list,
+    collaborateurs_update,
 )
 
 
@@ -85,16 +90,21 @@ def menu_principal() -> None:
                 break
             continue
         nom, role, droits = utilisateur
+        choix_possibles = [
+            Choice("clients", "Clients"),
+            Choice("contrats", "Contrats"),
+            Choice("evenements", "Événements"),
+        ]
+        if Action.LISTER_COLLABORATEURS in droits:
+            choix_possibles.append(Choice("collaborateurs", "Collaborateurs"))
+        choix_possibles += [
+            Separator(),
+            Choice("logout", "Se déconnecter"),
+            Choice("quitter", "Quitter"),
+        ]
         choix = inquirer.select(
             message=f"Epic Events — {nom} ({role})",
-            choices=[
-                Choice("clients", "Clients"),
-                Choice("contrats", "Contrats"),
-                Choice("evenements", "Événements"),
-                Separator(),
-                Choice("logout", "Se déconnecter"),
-                Choice("quitter", "Quitter"),
-            ],
+            choices=choix_possibles,
         ).execute()
         if choix == "clients":
             menu_clients(droits)
@@ -102,6 +112,8 @@ def menu_principal() -> None:
             menu_contrats(droits)
         elif choix == "evenements":
             menu_evenements(droits, role)
+        elif choix == "collaborateurs":
+            menu_collaborateurs(droits)
         elif choix == "logout":
             logout.callback()
         elif choix == "quitter":
@@ -405,6 +417,79 @@ def menu_evenements(droits: set, role: str) -> None:
             _executer(_modifier_evenement, droits)
         elif choix == "support":
             _executer(_attribuer_support)
+        elif choix == "retour":
+            break
+
+
+# Collaborateurs
+
+
+def _choisir_collaborateur() -> int | None:
+    """Liste de tous les collaborateurs"""
+    with session_authentifiee() as (session, collaborateur):
+        choix = [
+            Choice(employe.id, f"n° {employe.id} - {employe.nom} ({employe.role.nom})")
+            for employe in services.lister_collaborateurs(session, collaborateur)
+        ]
+    return _choisir("Quel collaborateur ?", choix, "Aucun collaborateur.")
+
+
+def _modifier_collaborateur() -> None:
+    """Choisir le collaborateur"""
+    collaborateur_id = _choisir_collaborateur()
+    if collaborateur_id is None:
+        return
+    numero = _facultatif("Nouveau numéro d'employé")
+    nom = _facultatif("Nouveau nom")
+    email = _facultatif("Nouvel email")
+    departement = inquirer.select(
+        message="Département :",
+        choices=[Choice(None, "Inchangé")]
+        + [Choice(nom_role, nom_role) for nom_role in DEPARTEMENTS.choices],
+    ).execute()
+    nouveau_mot_de_passe = inquirer.confirm(
+        message="Attribuer un nouveau mot de passe ?", default=False
+    ).execute()
+    collaborateurs_update.callback(
+        collaborateur_id=collaborateur_id,
+        numero=numero,
+        nom=nom,
+        email=email,
+        departement=departement,
+        nouveau_mot_de_passe=nouveau_mot_de_passe,
+    )
+
+
+def _supprimer_collaborateur() -> None:
+    """Choisir le collaborateur"""
+    collaborateur_id = _choisir_collaborateur()
+    if collaborateur_id is not None:
+        collaborateurs_delete.callback(collaborateur_id=collaborateur_id)
+
+
+def menu_collaborateurs(droits: set) -> None:
+    """Sous-menu Collaborateurs"""
+    while True:
+        choix_possibles = [Choice("list", "Afficher les collaborateurs")]
+        if Action.CREER_COLLABORATEUR in droits:
+            choix_possibles.append(Choice("create", "Créer un collaborateur"))
+        if Action.MODIFIER_COLLABORATEUR in droits:
+            choix_possibles.append(Choice("update", "Modifier un collaborateur"))
+        if Action.SUPPRIMER_COLLABORATEUR in droits:
+            choix_possibles.append(Choice("delete", "Supprimer un collaborateur"))
+        choix_possibles += [Separator(), Choice("retour", "Retour")]
+
+        choix = inquirer.select(
+            message="Collaborateurs", choices=choix_possibles
+        ).execute()
+        if choix == "list":
+            _executer(collaborateurs_list.callback)
+        elif choix == "create":
+            _executer(collaborateurs_create.callback)
+        elif choix == "update":
+            _executer(_modifier_collaborateur)
+        elif choix == "delete":
+            _executer(_supprimer_collaborateur)
         elif choix == "retour":
             break
 
