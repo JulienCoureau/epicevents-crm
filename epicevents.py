@@ -367,9 +367,11 @@ def collaborateurs_update(
 def collaborateurs_delete(collaborateur_id: int) -> None:
     """Supprimer un collaborateur qui ne suit plus aucun dossier"""
     with session_authentifiee() as (session, collaborateur):
-        verifier(collaborateur, Action.SUPPRIMER_COLLABORATEUR)
+        cible = services.collaborateur_supprimable(
+            session, collaborateur, collaborateur_id
+        )
         click.confirm(
-            f"Supprimer définitivement le collaborateur n° {collaborateur_id} ?",
+            f"Supprimer définitivement {cible.nom} (n° {cible.id}) ?",
             abort=True,
         )
         nom = services.supprimer_collaborateur(session, collaborateur, collaborateur_id)
