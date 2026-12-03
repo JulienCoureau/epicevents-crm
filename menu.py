@@ -25,6 +25,7 @@ from epicevents import (
     evenements_create,
     evenements_list,
     evenements_update,
+    evenements_show,
 )
 
 
@@ -363,6 +364,13 @@ def _attribuer_support() -> None:
     )
 
 
+def _voir_evenement() -> None:
+    """Choisir un événement aux flèches et afficher sa fiche."""
+    evenement_id = _choisir_evenement(Action.LIRE)
+    if evenement_id is not None:
+        evenements_show.callback(evenement_id=evenement_id)
+
+
 def menu_evenements(droits: set, role: str) -> None:
     """Sous-menu Événements, filtres et actions selon le rôle"""
     while True:
@@ -371,6 +379,7 @@ def menu_evenements(droits: set, role: str) -> None:
             choix_possibles.append(Choice("sans_support", "Événements sans support"))
         if role == "support":
             choix_possibles.append(Choice("mes_evenements", "Mes événements"))
+        choix_possibles.append(Choice("show", "Voir le détail d'un événement"))
         if Action.CREER_EVENEMENT in droits:
             choix_possibles.append(Choice("create", "Créer un événement"))
         if Action.MODIFIER_EVENEMENT in droits:
@@ -388,6 +397,8 @@ def menu_evenements(droits: set, role: str) -> None:
             _executer(evenements_list.callback, sans_support=True, mes_evenements=False)
         elif choix == "mes_evenements":
             _executer(evenements_list.callback, sans_support=False, mes_evenements=True)
+        elif choix == "show":
+            _executer(_voir_evenement)
         elif choix == "create":
             _executer(_creer_evenement)
         elif choix == "update":

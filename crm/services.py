@@ -45,6 +45,14 @@ def lister_evenements(
     return EvenementRepository(session).lister(sans_support, support_id)
 
 
+def obtenir_evenement(
+    session: Session, collaborateur: Collaborateur, evenement_id: int
+) -> Evenement:
+    """Un évévenement par son numéro"""
+    verifier(collaborateur, Action.LIRE)
+    return _obtenir(EvenementRepository(session), evenement_id, "événement")
+
+
 def _obtenir(repository, identifiant: int, nom: str):
     """Retourne l'objet demandé, ou lève ObjetIntrouvable."""
     objet = repository.obtenir(identifiant)

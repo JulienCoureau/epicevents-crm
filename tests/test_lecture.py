@@ -9,6 +9,7 @@ from rich.console import Console
 from sqlalchemy import select
 
 from crm import services, views
+from crm.exceptions import ObjetIntrouvable
 from crm.models import Client, Collaborateur, Contrat, Evenement, Role
 from crm.permissions import PermissionRefusee
 
@@ -165,9 +166,16 @@ def test_la_vue_signale_un_evenement_sans_support(ecran, donnees):
     assert "À attribuer" in ecran.export_text()
 
 
-def test_la_vue_affiche_le_contact_client_depuis_le_client(ecran, donnees):
+def test_la_fiche_affiche_le_contact_client_et_le_commercial(ecran, donnees):
+    views.afficher_evenement(donnees.mariage)
+    texte = ecran.export_text()
+    assert "john@test.fr" in texte
+    assert "Bill" in texte
+
+
+def test_la_liste_compacte_n_affiche_pas_le_contact(ecran, donnees):
     views.afficher_evenements([donnees.mariage])
-    assert "john@test.fr" in ecran.export_text()
+    assert "john@test.fr" not in ecran.export_text()
 
 
 def test_la_vue_affiche_les_montants_et_la_signature(ecran, donnees):
@@ -200,3 +208,13 @@ def test_la_vue_affiche_les_collaborateurs_et_leur_departement(ecran, donnees):
 def test_la_vue_n_affiche_jamais_le_mot_de_passe(ecran, donnees):
     views.afficher_collaborateurs([donnees.bill])
     assert "empreinte-factice" not in ecran.export_text()
+
+
+def test_obtenir_un_evenement(session, donnees):
+    evenement = services.obtenir_evenement(session, donnees.kate, donnees.mariage.id)
+    assert evenement.nom == "Mariage"
+
+
+def test_obtenir_un_evenement_inexistant(session, donnees):
+    with pytest.raises(ObjetIntrouvable):
+        services.obtenir_evenement(session, donnees.kate, 999)

@@ -91,42 +91,52 @@ def afficher_contrats(contrats: list[Contrat]) -> None:
     _afficher(table, len(contrats), "Aucun contrat.")
 
 
+def _support(evenement: Evenement) -> str:
+    """Nom du support"""
+    if evenement.support is None:
+        return "[red]À attribuer[/red]"
+    return _texte(evenement.support.nom)
+
+
 def afficher_evenements(evenements: list[Evenement]) -> None:
-    """Tableau des événements."""
+    """Liste compacte des événements"""
     table = Table(title="Événements")
-    for colonne in (
-        "ID",
-        "Nom",
-        "Contrat",
-        "Client",
-        "Contact client",
-        "Début",
-        "Fin",
-        "Support",
-        "Lieu",
-        "Participants",
-    ):
+    for colonne in ("ID", "Nom", "Client", "Début", "Support", "Participants"):
         table.add_column(colonne, overflow="fold")
     for evenement in evenements:
-        client = evenement.contrat.client
-        support = (
-            _texte(evenement.support.nom)
-            if evenement.support
-            else "[red]À attribuer[/red]"
-        )
         table.add_row(
             str(evenement.id),
             _texte(evenement.nom),
-            str(evenement.contrat_id),
-            _texte(client.nom_complet),
-            f"{_texte(client.email)}\n{_texte(client.telephone)}",
+            _texte(evenement.contrat.client.nom_complet),
             _date(evenement.date_debut, FORMAT_DATE_HEURE),
-            _date(evenement.date_fin, FORMAT_DATE_HEURE),
-            support,
-            _texte(evenement.lieu),
+            _support(evenement),
             str(evenement.participants),
         )
     _afficher(table, len(evenements), "Aucun événement.")
+
+
+def afficher_evenement(evenement: Evenement) -> None:
+    """Fiche complète d'un événement (une information par ligne)"""
+    client = evenement.contrat.client
+    table = Table(title=f"Événement n° {evenement.id}", show_header=False)
+    table.add_column("Champ", style="bold")
+    table.add_column("Valeur", overflow="fold")
+    for champ, valeur in (
+        ("Nom", _texte(evenement.nom)),
+        ("Contrat", f"n° {evenement.contrat_id}"),
+        ("Client", _texte(client.nom_complet)),
+        ("Email du client", _texte(client.email)),
+        ("Téléphone du client", _texte(client.telephone)),
+        ("Commercial", _texte(client.commercial.nom)),
+        ("Début", _date(evenement.date_debut, FORMAT_DATE_HEURE)),
+        ("Fin", _date(evenement.date_fin, FORMAT_DATE_HEURE)),
+        ("Support", _support(evenement)),
+        ("Lieu", _texte(evenement.lieu)),
+        ("Participants", str(evenement.participants)),
+        ("Notes", _texte(evenement.notes)),
+    ):
+        table.add_row(champ, valeur)
+    console.print(table)
 
 
 def afficher_collaborateurs(collaborateurs: list[Collaborateur]) -> None:

@@ -205,6 +205,16 @@ def evenements_list(sans_support: bool, mes_evenements: bool) -> None:
         )
 
 
+@evenements.command("show")
+@click.argument("evenement_id", type=int)
+def evenements_show(evenement_id: int) -> None:
+    """Affiche la fiche complete d'un événement"""
+    with session_authentifiee() as (session, collaborateur):
+        views.afficher_evenement(
+            services.obtenir_evenement(session, collaborateur, evenement_id)
+        )
+
+
 @evenements.command("create")
 @click.option("--contrat", "contrat_id", type=int, help="Numéro du contrat signé.")
 def evenements_create(contrat_id: int | None) -> None:
