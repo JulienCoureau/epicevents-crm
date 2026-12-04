@@ -7,8 +7,7 @@ from crm.passwords import (
     valider_mot_de_passe,
     verifier_mot_de_passe,
 )
-
-MOT_DE_PASSE = "codeSecret2026!"
+from tests.donnees import MOT_DE_PASSE
 
 
 def test_l_empreinte_ne_contient_pas_le_mot_de_passe():

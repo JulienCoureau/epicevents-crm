@@ -17,8 +17,7 @@ from crm.auth import (
 )
 from crm.models import Collaborateur, Role
 from crm.passwords import hacher_mot_de_passe
-
-MOT_DE_PASSE = "codeSecret2026!"
+from tests.donnees import MOT_DE_PASSE
 
 
 @pytest.fixture

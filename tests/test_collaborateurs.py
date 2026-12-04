@@ -8,8 +8,7 @@ from crm.exceptions import DonneesInvalides, ObjetIntrouvable
 from crm.models import Collaborateur, Role, Client
 from crm.passwords import verifier_mot_de_passe
 from crm.permissions import PermissionRefusee
-
-MOT_DE_PASSE = "codeSecret2026!"
+from tests.donnees import MOT_DE_PASSE
 
 
 @pytest.fixture

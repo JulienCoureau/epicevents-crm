@@ -349,17 +349,17 @@ def collaborateurs_update(
             mot_de_passe = click.prompt(
                 "Nouveau mot de passe", hide_input=True, confirmation_prompt=True
             )
-            cible = services.modifier_collaborateur(
-                session,
-                collaborateur,
-                collaborateur_id,
-                numero_employe=numero,
-                nom=nom,
-                email=email,
-                mot_de_passe=mot_de_passe,
-                departement=departement,
-            )
-            click.echo(f"Collaborateur n° {cible.id} mis à jour")
+        cible = services.modifier_collaborateur(
+            session,
+            collaborateur,
+            collaborateur_id,
+            numero_employe=numero,
+            nom=nom,
+            email=email,
+            mot_de_passe=mot_de_passe,
+            departement=departement,
+        )
+        click.echo(f"Collaborateur n° {cible.id} mis à jour")
 
 
 @collaborateurs.command("delete")
