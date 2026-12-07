@@ -7,9 +7,9 @@ from crm.permissions import (
     Action,
     PermissionRefusee,
     a_le_droit,
+    role_autorise,
     verifier,
     verifier_role,
-    role_autorise,
 )
 
 

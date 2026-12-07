@@ -2,18 +2,18 @@
 
 from sqlalchemy.orm import Session
 
+from crm import validators
+from crm.exceptions import DonneesInvalides, ObjetIntrouvable
 from crm.models import Client, Collaborateur, Contrat, Evenement
 from crm.passwords import hacher_mot_de_passe, valider_mot_de_passe
 from crm.permissions import Action, verifier
 from crm.repositories import (
     ClientRepository,
+    CollaborateurRepository,
     ContratRepository,
     EvenementRepository,
-    CollaborateurRepository,
     RoleRepository,
 )
-from crm import validators
-from crm.exceptions import DonneesInvalides, ObjetIntrouvable
 
 
 def lister_clients(session: Session, collaborateur: Collaborateur) -> list[Client]:

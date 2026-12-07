@@ -3,7 +3,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from crm.models import Client, Contrat, Evenement, Collaborateur, Role
+from crm.models import Client, Collaborateur, Contrat, Evenement, Role
 
 
 class Repository:

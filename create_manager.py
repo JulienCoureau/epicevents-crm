@@ -4,6 +4,7 @@ from getpass import getpass
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+
 from crm import validators
 from crm.database import SessionLocal
 from crm.exceptions import DonneesInvalides

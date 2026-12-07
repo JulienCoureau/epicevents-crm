@@ -2,15 +2,16 @@
 
 from datetime import datetime
 from decimal import Decimal
+
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
-    Numeric,
-    ForeignKey,
-    String,
     DateTime,
-    func,
+    ForeignKey,
+    Numeric,
+    String,
     Text,
+    func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 

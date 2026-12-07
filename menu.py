@@ -13,24 +13,24 @@ from crm.database import SessionLocal
 from crm.exceptions import ErreurMetier
 from crm.permissions import Action, a_le_droit, role_autorise
 from epicevents import (
+    DEPARTEMENTS,
     clients_create,
     clients_list,
     clients_update,
-    login,
-    logout,
-    session_authentifiee,
+    collaborateurs_create,
+    collaborateurs_delete,
+    collaborateurs_list,
+    collaborateurs_update,
     contrats_create,
     contrats_list,
     contrats_update,
     evenements_create,
     evenements_list,
-    evenements_update,
     evenements_show,
-    DEPARTEMENTS,
-    collaborateurs_create,
-    collaborateurs_delete,
-    collaborateurs_list,
-    collaborateurs_update,
+    evenements_update,
+    login,
+    logout,
+    session_authentifiee,
 )
 
 

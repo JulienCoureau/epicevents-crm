@@ -4,9 +4,8 @@ les crochets dans un nom ne doivent jamais etre interprétés par rich
 """
 
 from rich.console import Console
-from rich.table import Table
 from rich.markup import escape
-
+from rich.table import Table
 
 from crm.models import Client, Collaborateur, Contrat, Evenement
 from crm.validators import FUSEAU

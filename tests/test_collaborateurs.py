@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from crm import services
 from crm.exceptions import DonneesInvalides, ObjetIntrouvable
-from crm.models import Collaborateur, Role, Client
+from crm.models import Client, Collaborateur, Role
 from crm.passwords import verifier_mot_de_passe
 from crm.permissions import PermissionRefusee
 from tests.donnees import MOT_DE_PASSE

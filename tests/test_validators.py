@@ -1,12 +1,13 @@
 """Tests de la validation des données saisies"""
 
+from datetime import datetime
+from decimal import Decimal
+from zoneinfo import ZoneInfo
+
 import pytest
 
 from crm import validators
 from crm.exceptions import DonneesInvalides
-from decimal import Decimal
-from datetime import datetime
-from zoneinfo import ZoneInfo
 
 
 def test_un_texte_obligatoire_est_nettoye():

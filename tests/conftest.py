@@ -1,15 +1,15 @@
+from datetime import datetime
+from decimal import Decimal
+from types import SimpleNamespace
+
 import pytest
 from rich.console import Console
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
-from datetime import datetime
-from decimal import Decimal
-from types import SimpleNamespace
-
 import epicevents
 from crm import auth, views
-from crm.models import Base, Role, Client, Collaborateur, Contrat, Evenement
+from crm.models import Base, Client, Collaborateur, Contrat, Evenement, Role
 from crm.passwords import hacher_mot_de_passe
 from tests.donnees import MOT_DE_PASSE
 

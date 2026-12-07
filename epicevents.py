@@ -4,7 +4,7 @@ from contextlib import contextmanager
 
 import click
 
-from crm import services, views, validators
+from crm import services, validators, views
 from crm.auth import (
     AuthentificationError,
     authentifier,
@@ -289,7 +289,7 @@ def collaborateurs_list() -> None:
 
 @collaborateurs.command("create")
 def collaborateurs_create() -> None:
-    """Créer un collaborateur"""
+    """Affiche un collaborateur"""
     with session_authentifiee() as (session, collaborateur):
         verifier(collaborateur, Action.CREER_COLLABORATEUR)
         numero = _saisir(

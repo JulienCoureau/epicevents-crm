@@ -2,8 +2,8 @@
 
 from enum import Enum
 
-from crm.models import Client, Collaborateur, Contrat, Evenement
 from crm.exceptions import ErreurMetier
+from crm.models import Client, Collaborateur, Contrat, Evenement
 
 
 class Action(Enum):

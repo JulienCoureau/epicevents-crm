@@ -1,11 +1,11 @@
 """Validation des données saisies : nettoyage et vérification avant écriture"""
 
 import re
-
-from crm.exceptions import DonneesInvalides
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
-from datetime import datetime
+
+from crm.exceptions import DonneesInvalides
 
 FORMAT_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 FORMAT_TELEPHONE = re.compile(r"^\+?[0-9 .\-()]{6,30}$")

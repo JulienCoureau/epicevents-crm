@@ -1,6 +1,6 @@
 """Tests de l'authentification : identifiants, jeton, expiration, falsificatio."""
 
-from datetime import timedelta, datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import jwt
 import pytest
@@ -15,10 +15,10 @@ from crm.auth import (
     enregistrer_jeton,
     supprimer_jeton,
 )
+from crm.config import jwt_secret
 from crm.models import Collaborateur, Role
 from crm.passwords import hacher_mot_de_passe
 from tests.donnees import MOT_DE_PASSE
-from crm.config import jwt_secret
 
 
 @pytest.fixture
