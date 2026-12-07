@@ -63,7 +63,10 @@ def collaborateur_connecte(session: Session) -> Collaborateur:
         raise AuthentificationError("Vous n'êtes pas connecté : lancez « login ».")
     try:
         contenu = jwt.decode(
-            FICHIER_JETON.read_text(), jwt_secret(), algorithms=[ALGORITHME]
+            FICHIER_JETON.read_text(),
+            jwt_secret(),
+            algorithms=[ALGORITHME],
+            options={"require": ["exp", "sub"]},
         )
     except jwt.ExpiredSignatureError:
         supprimer_jeton()

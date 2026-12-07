@@ -1,6 +1,6 @@
-"""Tests de l'authentification : identifiants, jeton, expiration, falsification."""
+"""Tests de l'authentification : identifiants, jeton, expiration, falsificatio."""
 
-from datetime import timedelta
+from datetime import timedelta, datetime, timezone
 
 import jwt
 import pytest
@@ -18,6 +18,7 @@ from crm.auth import (
 from crm.models import Collaborateur, Role
 from crm.passwords import hacher_mot_de_passe
 from tests.donnees import MOT_DE_PASSE
+from crm.config import jwt_secret
 
 
 @pytest.fixture
@@ -112,3 +113,28 @@ def test_un_compte_supprime_perd_l_acces_immediatement(session, gestionnaire):
     session.commit()
     with pytest.raises(AuthentificationError, match="introuvable"):
         collaborateur_connecte(session)
+
+
+def test_un_jeton_sans_expiration_est_refuse(session, gestionnaire):
+    jeton = jwt.encode({"sub": str(gestionnaire.id)}, jwt_secret(), algorithm="HS256")
+    enregistrer_jeton(jeton)
+    with pytest.raises(AuthentificationError, match="invalide"):
+        collaborateur_connecte(session)
+
+
+def test_un_jeton_sans_identifiant_est_refuse(session):
+    expiration = datetime.now(timezone.utc) + timedelta(hours=1)
+    enregistrer_jeton(jwt.encode({"exp": expiration}, jwt_secret(), algorithm="HS256"))
+    with pytest.raises(AuthentificationError, match="invalide"):
+        collaborateur_connecte(session)
+
+
+def test_un_secret_jwt_trop_court_est_refuse(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", "trop-court")
+    with pytest.raises(RuntimeError, match="32 caractères"):
+        jwt_secret()
+
+
+def test_un_secret_jwt_de_32_caracteres_est_accepte(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", "x" * 32)
+    assert jwt_secret() == "x" * 32
