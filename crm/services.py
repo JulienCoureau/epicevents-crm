@@ -2,18 +2,18 @@
 
 from sqlalchemy.orm import Session
 
+from crm import validators
+from crm.exceptions import DonneesInvalides, ObjetIntrouvable
 from crm.models import Client, Collaborateur, Contrat, Evenement
 from crm.passwords import hacher_mot_de_passe, valider_mot_de_passe
 from crm.permissions import Action, verifier
 from crm.repositories import (
     ClientRepository,
+    CollaborateurRepository,
     ContratRepository,
     EvenementRepository,
-    CollaborateurRepository,
     RoleRepository,
 )
-from crm import validators
-from crm.exceptions import DonneesInvalides, ObjetIntrouvable
 
 
 def lister_clients(session: Session, collaborateur: Collaborateur) -> list[Client]:
@@ -43,6 +43,14 @@ def lister_evenements(
     verifier(collaborateur, Action.LIRE)
     support_id = collaborateur.id if mes_evenements else None
     return EvenementRepository(session).lister(sans_support, support_id)
+
+
+def obtenir_evenement(
+    session: Session, collaborateur: Collaborateur, evenement_id: int
+) -> Evenement:
+    """Un évévenement par son numéro"""
+    verifier(collaborateur, Action.LIRE)
+    return _obtenir(EvenementRepository(session), evenement_id, "événement")
 
 
 def _obtenir(repository, identifiant: int, nom: str):
@@ -499,17 +507,25 @@ def modifier_collaborateur(
     return cible
 
 
-def supprimer_collaborateur(
+def collaborateur_supprimable(
     session: Session, collaborateur: Collaborateur, collaborateur_id: int
-) -> str:
-    """Supprime un collaborateur sans dossier en cour, renvoi son nom"""
+) -> Collaborateur:
+    """Renvoi le collaborateur s'il peut etre supprimé sinon léve une érreure"""
     verifier(collaborateur, Action.SUPPRIMER_COLLABORATEUR)
     repository = CollaborateurRepository(session)
     cible = _obtenir(repository, collaborateur_id, "collaborateur")
     if cible.id == collaborateur.id:
         raise DonneesInvalides("Vous ne pouvez pas supprimer votre propre compte")
     _verifier_sans_dossier(cible, "supprimer")
+    return cible
+
+
+def supprimer_collaborateur(
+    session: Session, collaborateur: Collaborateur, collaborateur_id: int
+) -> str:
+    """Supprime un collaborateur sans dossier en cour"""
+    cible = collaborateur_supprimable(session, collaborateur, collaborateur_id)
     nom = cible.nom
-    repository.supprimer(cible)
+    CollaborateurRepository(session).supprimer(cible)
     session.commit()
     return nom

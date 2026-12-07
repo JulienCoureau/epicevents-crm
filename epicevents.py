@@ -4,7 +4,7 @@ from contextlib import contextmanager
 
 import click
 
-from crm import services, views, validators
+from crm import services, validators, views
 from crm.auth import (
     AuthentificationError,
     authentifier,
@@ -205,12 +205,24 @@ def evenements_list(sans_support: bool, mes_evenements: bool) -> None:
         )
 
 
+@evenements.command("show")
+@click.argument("evenement_id", type=int)
+def evenements_show(evenement_id: int) -> None:
+    """Affiche la fiche complete d'un événement"""
+    with session_authentifiee() as (session, collaborateur):
+        views.afficher_evenement(
+            services.obtenir_evenement(session, collaborateur, evenement_id)
+        )
+
+
 @evenements.command("create")
-def evenements_create() -> None:
-    """Créer l'événement d'un contrat signé de l'un des clients."""
+@click.option("--contrat", "contrat_id", type=int, help="Numéro du contrat signé.")
+def evenements_create(contrat_id: int | None) -> None:
+    """Créer l'événement d'un contrat signé de l'un des clients"""
     with session_authentifiee() as (session, collaborateur):
         verifier_role(collaborateur, Action.CREER_EVENEMENT)
-        contrat_id = click.prompt("Numéro du contrat", type=int)
+        if contrat_id is None:
+            contrat_id = click.prompt("Numéro du contrat", type=int)
         services.contrat_pour_nouvel_evenement(session, collaborateur, contrat_id)
         evenement = services.creer_evenement(
             session,
@@ -277,7 +289,7 @@ def collaborateurs_list() -> None:
 
 @collaborateurs.command("create")
 def collaborateurs_create() -> None:
-    """Créer un collaborateur"""
+    """Affiche un collaborateur"""
     with session_authentifiee() as (session, collaborateur):
         verifier(collaborateur, Action.CREER_COLLABORATEUR)
         numero = _saisir(
@@ -337,17 +349,17 @@ def collaborateurs_update(
             mot_de_passe = click.prompt(
                 "Nouveau mot de passe", hide_input=True, confirmation_prompt=True
             )
-            cible = services.modifier_collaborateur(
-                session,
-                collaborateur,
-                collaborateur_id,
-                numero_employe=numero,
-                nom=nom,
-                email=email,
-                mot_de_passe=mot_de_passe,
-                departement=departement,
-            )
-            click.echo(f"Collaborateur n° {cible.id} mis à jour")
+        cible = services.modifier_collaborateur(
+            session,
+            collaborateur,
+            collaborateur_id,
+            numero_employe=numero,
+            nom=nom,
+            email=email,
+            mot_de_passe=mot_de_passe,
+            departement=departement,
+        )
+        click.echo(f"Collaborateur n° {cible.id} mis à jour")
 
 
 @collaborateurs.command("delete")
@@ -355,9 +367,11 @@ def collaborateurs_update(
 def collaborateurs_delete(collaborateur_id: int) -> None:
     """Supprimer un collaborateur qui ne suit plus aucun dossier"""
     with session_authentifiee() as (session, collaborateur):
-        verifier(collaborateur, Action.SUPPRIMER_COLLABORATEUR)
+        cible = services.collaborateur_supprimable(
+            session, collaborateur, collaborateur_id
+        )
         click.confirm(
-            f"Supprimer définitivement le collaborateur n° {collaborateur_id} ?",
+            f"Supprimer définitivement {cible.nom} (n° {cible.id}) ?",
             abort=True,
         )
         nom = services.supprimer_collaborateur(session, collaborateur, collaborateur_id)

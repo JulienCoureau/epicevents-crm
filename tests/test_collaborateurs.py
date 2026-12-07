@@ -5,11 +5,10 @@ from sqlalchemy import select
 
 from crm import services
 from crm.exceptions import DonneesInvalides, ObjetIntrouvable
-from crm.models import Collaborateur, Role, Client
+from crm.models import Client, Collaborateur, Role
 from crm.passwords import verifier_mot_de_passe
 from crm.permissions import PermissionRefusee
-
-MOT_DE_PASSE = "codeSecret2026!"
+from tests.donnees import MOT_DE_PASSE
 
 
 @pytest.fixture
@@ -248,3 +247,11 @@ def test_un_commercial_ne_peut_pas_tester_les_identifiants(session, equipe):
 def test_mot_de_passe_valide_refuse_un_mot_de_passe_trop_court():
     with pytest.raises(DonneesInvalides, match="12"):
         services.mot_de_passe_valide("court")
+
+
+def test_collaborateur_supprimable_ne_supprime_rien(session, equipe):
+    bill = equipe["bill"]
+    assert (
+        services.collaborateur_supprimable(session, equipe["gestion"], bill.id) is bill
+    )
+    assert session.get(Collaborateur, bill.id) is not None
