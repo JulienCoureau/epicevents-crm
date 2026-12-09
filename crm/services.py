@@ -14,6 +14,7 @@ from crm.repositories import (
     EvenementRepository,
     RoleRepository,
 )
+from lib import journal
 
 
 def lister_clients(session: Session, collaborateur: Collaborateur) -> list[Client]:
@@ -207,10 +208,18 @@ def modifier_contrat(
         changements["client"] = _obtenir(ClientRepository(session), client_id, "client")
     if signe is not None:
         changements["signe"] = signe
+    vient_d_etre_signe = signe is True and not contrat.signe
 
     for champ, valeur in changements.items():
         setattr(contrat, champ, valeur)
     session.commit()
+    if vient_d_etre_signe:
+        journal.evenement(
+            "Contrat signé",
+            contrat=contrat_id,
+            client=contrat.client_id,
+            par=collaborateur.id,
+        )
     return contrat
 
 
@@ -446,6 +455,12 @@ def creer_collaborateur(
     )
     repository.ajouter(nouveau)
     session.commit()
+    journal.evenement(
+        "Collaborateur crée",
+        collaborateur=nouveau.id,
+        departement=role.nom,
+        par=collaborateur.id,
+    )
     return nouveau
 
 
@@ -504,6 +519,12 @@ def modifier_collaborateur(
     for champ, valeur in changements.items():
         setattr(cible, champ, valeur)
     session.commit()
+    journal.evenement(
+        "Collaborateur modifié",
+        collaborateur=cible.id,
+        champs=", ".join(sorted(changements)),
+        par=collaborateur.id,
+    )
     return cible
 
 
