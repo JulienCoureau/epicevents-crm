@@ -16,6 +16,7 @@ from crm.auth import (
 from crm.database import SessionLocal
 from crm.exceptions import ErreurMetier
 from crm.permissions import Action, verifier, verifier_role
+from lib import journal
 
 DEPARTEMENTS = click.Choice(["commercial", "support", "gestion"], case_sensitive=False)
 
@@ -378,5 +379,12 @@ def collaborateurs_delete(collaborateur_id: int) -> None:
         click.echo(f"Collaborateur supprimé : {nom}")
 
 
+@cli.command("test-sentry", hidden=True)
+def verifier_sentry() -> None:
+    """Lève volontairement une erreur (pour vérifier que Sentry la reçoit)"""
+    raise RuntimeError("Erreur volontaire : test de la remontée vers Sentry")
+
+
 if __name__ == "__main__":
+    journal.initialiser()
     cli()

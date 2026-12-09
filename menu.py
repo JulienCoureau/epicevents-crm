@@ -32,6 +32,7 @@ from epicevents import (
     logout,
     session_authentifiee,
 )
+from lib import journal
 
 
 def _executer(fonction, *args, **kwargs) -> None:
@@ -495,4 +496,5 @@ def menu_collaborateurs(droits: set) -> None:
 
 
 if __name__ == "__main__":
+    journal.initialiser()
     menu_principal()
