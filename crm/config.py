@@ -43,3 +43,8 @@ def jwt_secret() -> str:
             f"JWT_SECRET trop court : {LONGUEUR_MINIMALE_SECRET} caractères minimum"
         )
     return secret
+
+
+def sentry_dsn() -> str | None:
+    """Adresse du projet Sentry"""
+    return os.getenv("SENTRY_DSN") or None
